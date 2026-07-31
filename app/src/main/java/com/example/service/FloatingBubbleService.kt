@@ -137,24 +137,25 @@ class FloatingBubbleService : Service() {
             visibility = View.VISIBLE
         }
 
-        // --- COMPACT BUBBLE VIEW (BrainPal Style Sleek Warm Pill) ---
+        // --- COMPACT BUBBLE VIEW (BrainPal Style) ---
         compactView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(32, 16, 32, 16)
+            setPadding(42, 24, 42, 24)
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.VISIBLE
             background = GradientDrawable().apply {
                 setColor(0xEE2A1B12.toInt()) // Deep Warm Dark Espresso
-                setStroke(3, 0xFFEAB308.toInt()) // Warm Golden Accent
-                cornerRadius = 60f
+                setStroke(5, 0xFFEAB308.toInt()) // Thicker Warm Golden Accent
+                cornerRadius = 80f
             }
         }
 
         badgeText = TextView(this).apply {
             text = "🧠 0"
             setTextColor(0xFFFEF3C7.toInt()) // Warm Cream Text
-            textSize = 15f
+            textSize = 22f // Larger, prominent text
             typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(4f, 0f, 2f, 0x88000000.toInt())
         }
 
         compactView?.addView(badgeText)
@@ -439,9 +440,15 @@ class FloatingBubbleService : Service() {
     private fun observeState() {
         scope.launch {
             trackingManager.trackingState.collectLatest { state ->
+                if (!state.isTrackingActive) {
+                    lockoutOverlayView?.visibility = View.GONE
+                    bubbleContainer?.visibility = View.GONE
+                    return@collectLatest
+                }
+
                 val isStrictLock = state.isStrictLockActive && System.currentTimeMillis() < state.strictLockEndTimeMs
                 val isFriendLocked = state.isFriendLocked
-                val showLockout = (isStrictLock || isFriendLocked) && state.isTrackingActive
+                val showLockout = (isStrictLock || isFriendLocked)
 
                 if (showLockout) {
                     lockoutOverlayView?.visibility = View.VISIBLE

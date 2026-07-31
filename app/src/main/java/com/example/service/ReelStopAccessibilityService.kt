@@ -224,12 +224,37 @@ class ReelStopAccessibilityService : AccessibilityService() {
         try {
             val sb = StringBuilder()
             collectStableTokens(root, sb, depth = 0, count = 0)
-            val result = sb.toString()
+            var result = sb.toString()
+            if (result.isNotEmpty()) return result
+            
+            // Fallback: collect any significant text to form an identity signature
+            val fallbackSb = StringBuilder()
+            collectAllText(root, fallbackSb, 0)
+            result = fallbackSb.toString()
             if (result.isNotEmpty()) return result
         } catch (e: Exception) {
             // Safe fallback
         }
         return ""
+    }
+
+    private fun collectAllText(node: AccessibilityNodeInfo?, sb: StringBuilder, count: Int): Int {
+        if (node == null || count >= 5) return count
+        var currentCount = count
+        val text = (node.text?.toString() ?: node.contentDescription?.toString())?.trim() ?: ""
+        if (text.length > 5 && !isDynamicOrGenericText(text)) {
+            sb.append(text).append("|")
+            currentCount++
+        }
+        val childCount = try { node.childCount.coerceAtMost(10) } catch (e: Exception) { 0 }
+        for (i in 0 until childCount) {
+            if (currentCount >= 5) break
+            val child = try { node.getChild(i) } catch (e: Exception) { null }
+            if (child != null) {
+                currentCount = collectAllText(child, sb, currentCount)
+            }
+        }
+        return currentCount
     }
 
     private fun collectStableTokens(node: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int, count: Int): Int {
@@ -288,11 +313,9 @@ class ReelStopAccessibilityService : AccessibilityService() {
                 return false
             }
 
-            // 2. Positive full-screen Reel player indicators
+            // 2. Positive full-screen Reel player indicators (Removed generic terms like 'Sponsored', 'Audio')
             if (hasAnyText(rootNode, listOf(
-                    "Original audio", "Use audio", "Remix", "Remix this reel",
-                    "Watch full reel", "Reel by", "Like reel", "Comment on reel", "Audio",
-                    "Share reel", "Sponsored"
+                    "Remix this reel", "Watch full reel", "Reel by"
                 ))) {
                 return true
             }
@@ -325,7 +348,7 @@ class ReelStopAccessibilityService : AccessibilityService() {
             // 2. Positive Shorts Player indicators
             if (hasAnyText(rootNode, listOf(
                     "Remix this Short", "Dislike this Short", "Use this sound", "Comments for Short",
-                    "Pause Short", "Play Short", "Shorts video"
+                    "Shorts video"
                 ))) {
                 return true
             }
