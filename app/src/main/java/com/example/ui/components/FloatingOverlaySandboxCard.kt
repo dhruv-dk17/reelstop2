@@ -148,7 +148,7 @@ fun FloatingOverlaySandboxCard(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     if (!isExpanded) {
-                        // Small Mode Pill
+                        // Small Mode BrainPal Badge
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(30.dp))
@@ -159,29 +159,22 @@ fun FloatingOverlaySandboxCard(
                                 )
                                 .border(2.dp, PrimaryIndigo, RoundedCornerShape(30.dp))
                                 .clickable { isExpanded = true }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(if (trackingState.isPaused) WarningOrange else FocusGreen)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                val totalWatched = trackingState.reelsWatchedToday + trackingState.shortsWatchedToday
+                                val totalWatched = trackingState.totalScrollsToday
+                                val brainEmoji = when {
+                                    totalWatched < 15 -> "🧠"
+                                    totalWatched < 35 -> "🧠⚡"
+                                    totalWatched < 70 -> "🧠💥"
+                                    else -> "🧠💀"
+                                }
                                 Text(
-                                    text = "$totalWatched",
-                                    fontSize = 20.sp,
+                                    text = "$brainEmoji $totalWatched",
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Watched",
-                                    fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.7f)
                                 )
                             }
                         }

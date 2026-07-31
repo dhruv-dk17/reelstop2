@@ -45,6 +45,13 @@ fun FocusScoreGauge(
         else -> WarningRed
     }
 
+    val (brainEmoji, brainLabel) = when {
+        score >= 80 -> "🧠✨" to "Healthy Brain"
+        score >= 60 -> "🧠⚡" to "Mild Fatigue"
+        score >= 40 -> "🧠💥" to "Cracked Brain"
+        else -> "🧠💀" to "Zombie Brain"
+    }
+
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
@@ -75,14 +82,18 @@ fun FocusScoreGauge(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
+                text = brainEmoji,
+                fontSize = 22.sp
+            )
+            Text(
                 text = "${score.coerceIn(0, 100)}",
-                fontSize = 32.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "FOCUS SCORE",
-                fontSize = 11.sp,
+                text = brainLabel.uppercase(),
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = gaugeColor,
                 letterSpacing = 1.sp

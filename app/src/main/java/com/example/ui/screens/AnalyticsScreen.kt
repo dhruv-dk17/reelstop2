@@ -59,6 +59,7 @@ import com.example.ui.theme.PrimaryIndigo
 import com.example.ui.theme.SecondaryTeal
 import com.example.ui.theme.SlateDarkBackground
 import com.example.ui.theme.SlateDarkSurface
+import com.example.ui.theme.WarningOrange
 import com.example.ui.theme.YouTubeRed
 import com.example.ui.viewmodel.DashboardViewModel
 
@@ -74,14 +75,41 @@ fun AnalyticsScreen(
 
     val filterOptions = listOf("Today", "Yesterday", "Last 7 Days", "Last 30 Days", "Custom Range")
 
-    val barData = remember(sessions) {
+    val filteredSessions = remember(sessions, selectedFilter) {
+        val now = System.currentTimeMillis()
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val startOfToday = cal.timeInMillis
+
+        when (selectedFilter) {
+            "Today" -> sessions.filter { it.startTimeTimestamp >= startOfToday }
+            "Yesterday" -> {
+                val startOfYesterday = startOfToday - (24 * 3600 * 1000L)
+                sessions.filter { it.startTimeTimestamp >= startOfYesterday && it.startTimeTimestamp < startOfToday }
+            }
+            "Last 7 Days" -> {
+                val sevenDaysAgo = now - (7 * 24 * 3600 * 1000L)
+                sessions.filter { it.startTimeTimestamp >= sevenDaysAgo }
+            }
+            "Last 30 Days" -> {
+                val thirtyDaysAgo = now - (30 * 24 * 3600 * 1000L)
+                sessions.filter { it.startTimeTimestamp >= thirtyDaysAgo }
+            }
+            else -> sessions
+        }
+    }
+
+    val barData = remember(filteredSessions) {
         val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         val igMap = mutableMapOf<String, Int>()
         val ytMap = mutableMapOf<String, Int>()
         days.forEach { igMap[it] = 0; ytMap[it] = 0 }
 
         val cal = Calendar.getInstance()
-        sessions.forEach { s ->
+        filteredSessions.forEach { s ->
             cal.timeInMillis = s.startTimeTimestamp
             val dayName = when (cal.get(Calendar.DAY_OF_WEEK)) {
                 Calendar.MONDAY -> "Mon"
@@ -105,11 +133,31 @@ fun AnalyticsScreen(
         }
     }
 
-    val totalMinutes = remember(sessions) { sessions.sumOf { it.durationSeconds / 60 } }
-    val avgSessionMins = remember(sessions) {
-        if (sessions.isEmpty()) 0L else (sessions.sumOf { it.durationSeconds } / (sessions.size * 60))
+    val totalMinutes = remember(filteredSessions) { filteredSessions.sumOf { it.durationSeconds / 60 } }
+    val avgSessionMins = remember(filteredSessions) {
+        if (filteredSessions.isEmpty()) 0L else (filteredSessions.sumOf { it.durationSeconds } / (filteredSessions.size * 60))
     }
-    val totalReelsCount = remember(sessions) { sessions.sumOf { it.scrollsCount } }
+    val totalScrollsCount = remember(filteredSessions) { filteredSessions.sumOf { it.scrollsCount } }
+    val igScrollsCount = remember(filteredSessions) { filteredSessions.filter { it.platform == ShortFormPlatform.INSTAGRAM }.sumOf { it.scrollsCount } }
+    val ytScrollsCount = remember(filteredSessions) { filteredSessions.filter { it.platform == ShortFormPlatform.YOUTUBE }.sumOf { it.scrollsCount } }
+
+    val totalDurationSeconds = remember(filteredSessions) { filteredSessions.sumOf { it.durationSeconds } }
+    val avgWatchSecondsPerReel = remember(totalScrollsCount, totalDurationSeconds) {
+        if (totalScrollsCount <= 0) 0 else (totalDurationSeconds / totalScrollsCount).toInt()
+    }
+    val scrollVelocityPerMin = remember(totalScrollsCount, totalDurationSeconds) {
+        val totalMins = totalDurationSeconds / 60.0
+        if (totalMins <= 0) 0.0 else (totalScrollsCount / totalMins)
+    }
+
+    val brainHealthStatus = remember(totalScrollsCount) {
+        when {
+            totalScrollsCount < 15 -> "🧠✨ Healthy Brain"
+            totalScrollsCount < 35 -> "🧠⚡ Mild Fatigue"
+            totalScrollsCount < 70 -> "🧠💥 Cracked Brain"
+            else -> "🧠💀 Zombie Brain"
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -189,7 +237,7 @@ fun AnalyticsScreen(
             item {
                 Column {
                     Text(
-                        text = "Detailed Performance Metrics",
+                        text = "Detailed Scroll & Attention Metrics",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -199,16 +247,58 @@ fun AnalyticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        MetricCard("Total Screen Time", "${totalMinutes}m", "Recorded by DB", Icons.Default.Schedule, Modifier.weight(1f))
-                        MetricCard("Reels Blocked", "$totalReelsCount", "Total videos counted", FocusGreen, Modifier.weight(1f))
+                        MetricCard("Total Scrolls", "$totalScrollsCount", "$igScrollsCount IG • $ytScrollsCount YT", FocusGreen, Modifier.weight(1f))
+                        MetricCard("Screen Time", "${totalMinutes}m", "Recorded by DB", Icons.Default.Schedule, Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        MetricCard("Avg Session", "${avgSessionMins} mins", "Per continuous scroll", PrimaryIndigo, Modifier.weight(1f))
-                        MetricCard("Focus Score", "${state.focusScoreToday}/100", "Attention resilience", SecondaryTeal, Modifier.weight(1f))
+                        MetricCard("Avg Reel Duration", "${avgWatchSecondsPerReel}s", "Watch time per reel", PrimaryIndigo, Modifier.weight(1f))
+                        MetricCard("Scroll Velocity", String.format("%.1f/m", scrollVelocityPerMin), "Swipes per minute", WarningOrange, Modifier.weight(1f))
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MetricCard("Brain Health", brainHealthStatus, "Neuro-fatigue stage", SecondaryTeal, Modifier.weight(1f))
+                        MetricCard("Focus Score", "${state.focusScoreToday}/100", "Attention resilience", PrimaryIndigo, Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // Platform Scroll Breakdown Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Platform Scroll Share",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(InstagramMagenta))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Instagram Reels: $igScrollsCount scrolls", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(YouTubeRed))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("YouTube Shorts: $ytScrollsCount scrolls", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                     }
                 }
             }
@@ -228,7 +318,7 @@ fun AnalyticsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${sessions.size} sessions",
+                            text = "${filteredSessions.size} sessions",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -236,7 +326,7 @@ fun AnalyticsScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    if (sessions.isEmpty()) {
+                    if (filteredSessions.isEmpty()) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
@@ -256,7 +346,7 @@ fun AnalyticsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "No sessions logged yet today",
+                                    text = "No sessions logged for $selectedFilter",
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -269,7 +359,11 @@ fun AnalyticsScreen(
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            sessions.take(5).forEach { session ->
+                            filteredSessions.take(15).forEach { session ->
+                                val sessMins = session.durationSeconds / 60
+                                val sessSecs = session.durationSeconds % 60
+                                val velocity = if (session.durationSeconds > 0) String.format("%.1f", (session.scrollsCount * 60.0) / session.durationSeconds) else "0.0"
+
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
@@ -285,7 +379,7 @@ fun AnalyticsScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(10.dp)
+                                                    .size(12.dp)
                                                     .clip(CircleShape)
                                                     .background(if (session.platform == ShortFormPlatform.INSTAGRAM) InstagramMagenta else YouTubeRed)
                                             )
@@ -298,7 +392,7 @@ fun AnalyticsScreen(
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 Text(
-                                                    text = "${session.scrollsCount} scrolls • ${session.durationSeconds / 60} mins",
+                                                    text = "${session.scrollsCount} scrolls • ${sessMins}m ${sessSecs}s • Speed: $velocity/m",
                                                     fontSize = 11.sp,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )

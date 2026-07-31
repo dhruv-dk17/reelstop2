@@ -82,6 +82,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         trackingRepository.disableStrictLock()
     }
 
+    fun setFriendLock(isLocked: Boolean, pin: String = "1234", friendName: String = "Alex") {
+        trackingRepository.setFriendLock(isLocked, pin, friendName)
+    }
+
+    fun unlockWithFriendPin(enteredPin: String): Boolean {
+        return trackingRepository.unlockWithFriendPin(enteredPin)
+    }
+
+    fun setMaxReelsGoal(goal: Int) {
+        trackingRepository.setMaxReelsGoal(goal)
+    }
+
     fun refreshData() {
         viewModelScope.launch {
             trackingRepository.refreshData()

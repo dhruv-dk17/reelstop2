@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.AccountabilityPartner
@@ -21,7 +22,16 @@ class AccountabilityViewModel(application: Application) : AndroidViewModel(appli
             initialValue = emptyList()
         )
 
-    val myDevicePairingCode: String = "MYDEV-" + ((1000..9999).random()) + "-PEER"
+    val myDevicePairingCode: String by lazy {
+        val prefs = application.getSharedPreferences("reelstop_peer_prefs", Context.MODE_PRIVATE)
+        var code = prefs.getString("my_pairing_code", null)
+        if (code.isNullOrBlank()) {
+            val randomNum = (1000..9999).random()
+            code = "RS-$randomNum-PEER"
+            prefs.edit().putString("my_pairing_code", code).apply()
+        }
+        code
+    }
 
     fun pairWithCode(code: String, partnerName: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {

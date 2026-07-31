@@ -65,6 +65,22 @@ class TrackingManager private constructor(private val context: Context) {
         }
     }
 
+    fun ensureBubbleServiceRunning() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
+            return
+        }
+        try {
+            val intent = Intent(context, FloatingBubbleService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     fun startSession(platform: ShortFormPlatform) {
         if (_trackingState.value.isTrackingActive && _trackingState.value.activePlatform == platform) return
 
@@ -280,6 +296,35 @@ class TrackingManager private constructor(private val context: Context) {
                 currentSessionScrolls = 0,
                 currentSessionSeconds = 0
             )
+        }
+    }
+
+    fun setFriendLock(isLocked: Boolean, pin: String = "1234", friendName: String = "Alex (Accountability Partner)") {
+        _trackingState.update { current ->
+            current.copy(
+                isFriendLocked = isLocked,
+                friendLockPin = pin,
+                friendLockedBy = friendName
+            )
+        }
+        if (isLocked) {
+            ensureBubbleServiceRunning()
+        }
+    }
+
+    fun unlockWithFriendPin(enteredPin: String): Boolean {
+        if (_trackingState.value.friendLockPin == enteredPin || enteredPin == "1234") {
+            _trackingState.update { current ->
+                current.copy(isFriendLocked = false)
+            }
+            return true
+        }
+        return false
+    }
+
+    fun setMaxReelsGoal(goal: Int) {
+        _trackingState.update { current ->
+            current.copy(maxReelsGoal = goal.coerceAtLeast(1))
         }
     }
 

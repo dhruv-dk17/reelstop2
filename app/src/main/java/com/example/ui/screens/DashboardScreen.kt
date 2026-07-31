@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwipeVertical
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,9 +39,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -256,14 +259,6 @@ fun DashboardScreen(
                 SystemPermissionCard()
             }
 
-            // Gemini AI Habit Coach Card & API Quota Limits
-            item {
-                AiHabitCoachCard(
-                    aiQuotaState = aiQuota,
-                    onFetchAdvice = { viewModel.fetchAiCoachAdvice() }
-                )
-            }
-
             // Mindful Friction Gate Action Banner
             item {
                 Card(
@@ -306,7 +301,7 @@ fun DashboardScreen(
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "5-sec breathing meditation & intent reflection before scrolling",
+                                    text = "5-sec breathing pause & intent check before reel binge",
                                     fontSize = 11.sp,
                                     color = Color.White.copy(alpha = 0.6f),
                                     lineHeight = 14.sp
@@ -338,7 +333,7 @@ fun DashboardScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "ATTENTION & FOCUS METRICS",
+                            text = "ACCURATE SCROLL METRICS TODAY",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryIndigo,
@@ -383,66 +378,21 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     StatCard(
-                        title = "Screen Time Today",
-                        value = formatDuration(state.totalTimeTodaySeconds),
-                        subtitle = "${state.todayGoalPercent}% of daily limit",
-                        icon = Icons.Default.Timer,
-                        iconTint = PrimaryIndigo,
+                        title = "Total Reels Scrolled",
+                        value = "${state.totalScrollsToday}",
+                        subtitle = "Actual Reels & Shorts viewed",
+                        icon = Icons.Default.SwipeVertical,
+                        iconTint = SecondaryTeal,
                         modifier = Modifier.weight(1f)
                     )
                     StatCard(
                         title = "Focus Streak",
                         value = "${state.streakDays} Days",
-                        subtitle = "Under daily limit!",
+                        subtitle = if (state.streakDays == 0) "Start your streak today!" else "Controlled reel scrolling!",
                         icon = Icons.Default.Star,
                         iconTint = WarningOrange,
                         modifier = Modifier.weight(1f)
                     )
-                }
-            }
-
-            // Floating Overlay Controller & Interactive Preview
-            item {
-                FloatingOverlaySandboxCard(
-                    trackingState = state,
-                    onPauseToggle = {
-                        if (state.isPaused) viewModel.resumeTracking() else viewModel.pauseTracking()
-                    },
-                    onEndSession = { viewModel.endSession() }
-                )
-            }
-
-            // Detection Strategy & Platform Info Card
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Psychology,
-                                contentDescription = null,
-                                tint = SecondaryTeal,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Smart Detection Engine",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "ReelStop uses Android Accessibility & Scroll Node matching to precisely detect Instagram Reels & YouTube Shorts while ignoring regular posts, DMs, searches, and long-form videos.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 16.sp
-                        )
-                    }
                 }
             }
 
@@ -479,106 +429,61 @@ private fun ShieldControlBanner(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(if (state.isTrackingActive) FocusGreen else PrimaryIndigo)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    val brainEmoji = when {
+                        state.totalScrollsToday < 15 -> "🧠✨ Fresh Brain"
+                        state.totalScrollsToday < 35 -> "🧠⚡ Mind Fatigue"
+                        state.totalScrollsToday < 70 -> "🧠💥 High Brain Rot"
+                        else -> "🧠💀 Severe Overload"
+                    }
                     Text(
-                        text = if (state.isTrackingActive) "ATTENTION SHIELD ACTIVE" else "AUTONOMOUS SHIELD GUARDIAN",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.isTrackingActive) FocusGreen else PrimaryIndigo,
-                        letterSpacing = 1.sp
-                    )
-                }
-
-                if (state.isTrackingActive) {
-                    Text(
-                        text = formatDuration(state.currentSessionSeconds),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = brainEmoji,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                 }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (state.isTrackingActive) FocusGreen.copy(alpha = 0.15f) else PrimaryIndigo.copy(alpha = 0.15f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (state.isTrackingActive) FocusGreen.copy(alpha = 0.4f) else PrimaryIndigo.copy(alpha = 0.3f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (state.isTrackingActive) FocusGreen else SecondaryTeal)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (state.isTrackingActive) "Shield Active" else "Auto Protection Ready",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.isTrackingActive) FocusGreen else SecondaryTeal
+                        )
+                    }
+                }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = if (state.isTrackingActive)
-                    "Currently protecting your focus during active ${state.activePlatform?.name ?: "short-form"} scrolling. The floating shield counts actual scroll swipes in real-time."
-                else
-                    "ReelStop seamlessly guards your attention. Open Instagram Reels or YouTube Shorts on your phone — ReelStop will automatically launch the floating overlay bubble and log scroll metrics when you swipe.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 16.sp
-            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onStartIgSession,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("📸 Launch Reels Guard", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Button(
-                        onClick = onStartYtSession,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = SecondaryTeal),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("▶️ Launch Shorts Guard", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (state.isTrackingActive) {
-                        Button(
-                            onClick = onEndSession,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.15f)),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Complete Session", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onTriggerLockout,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, WarningOrange)
-                    ) {
-                        Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("1-Hr Deep Focus", fontSize = 11.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onSimulateScroll) {
-                        Text("⚡ Test 1 Gesture Swipe", fontSize = 11.sp, color = SecondaryTeal)
-                    }
-                }
+            OutlinedButton(
+                onClick = onTriggerLockout,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, WarningOrange),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = WarningOrange)
+            ) {
+                Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("1-Hr Deep Focus Lockout", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -772,3 +677,4 @@ fun AiHabitCoachCard(
         }
     }
 }
+

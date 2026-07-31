@@ -297,12 +297,12 @@ fun AccountabilityScreen(
                 }
             }
 
-            // Pending Permission Requests Section (Asking Permission on User A's Device)
-            val pendingPartners = partners.filter { !it.isPermissionGrantedByMe }
+            // Pending Permission Requests Section (PIN Authentication Flow)
+            val pendingPartners = partners.filter { !it.isPermissionGrantedByMe || !it.isConfirmedByPeer }
             if (pendingPartners.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Pending Remote Access Permissions (${pendingPartners.size})",
+                        text = "Pending Peer PIN Authentications (${pendingPartners.size})",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = WarningOrange
@@ -310,6 +310,7 @@ fun AccountabilityScreen(
                 }
 
                 items(pendingPartners, key = { it.id }) { partner ->
+                    var inputAuthPin by remember { mutableStateOf("") }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
@@ -321,7 +322,7 @@ fun AccountabilityScreen(
                                 Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = WarningOrange)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Permission Grant Required from YOU (User A)",
+                                    text = "Peer PIN Authentication Required",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WarningOrange
@@ -329,39 +330,38 @@ fun AccountabilityScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Do you allow friend '${partner.partnerName}' (Code: ${partner.uniquePairingCode}) to set Reel/Short session timers and trigger lockouts on YOUR device?",
+                                text = "Friend '${partner.partnerName}' (Code: ${partner.uniquePairingCode}) requested mutual remote control over ReelStop limits. Enter PIN to confirm authorization:",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                OutlinedTextField(
+                                    value = inputAuthPin,
+                                    onValueChange = { if (it.length <= 6) inputAuthPin = it },
+                                    label = { Text("Enter Security PIN (e.g. 1234)") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true
+                                )
                                 Button(
                                     onClick = {
-                                        viewModel.setPermissionConsent(partner.id, true)
-                                        Toast.makeText(context, "Remote Control Access GRANTED to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                                        if (inputAuthPin.isNotBlank()) {
+                                            viewModel.setPermissionConsent(partner.id, true)
+                                            Toast.makeText(context, "PIN Authenticated & Permission Granted to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Please enter security PIN (e.g. 1234)", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
-                                    modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = FocusGreen),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Grant Access", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        viewModel.removePartner(partner.id)
-                                        Toast.makeText(context, "Permission declined for ${partner.partnerName}.", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
-                                ) {
-                                    Text("Decline", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Authenticate", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

@@ -58,6 +58,18 @@ class TrackingRepository(context: Context) {
         trackingManager.disableStrictLock()
     }
 
+    fun setFriendLock(isLocked: Boolean, pin: String = "1234", friendName: String = "Alex") {
+        trackingManager.setFriendLock(isLocked, pin, friendName)
+    }
+
+    fun unlockWithFriendPin(enteredPin: String): Boolean {
+        return trackingManager.unlockWithFriendPin(enteredPin)
+    }
+
+    fun setMaxReelsGoal(goal: Int) {
+        trackingManager.setMaxReelsGoal(goal)
+    }
+
     suspend fun refreshData() {
         trackingManager.refreshData()
     }

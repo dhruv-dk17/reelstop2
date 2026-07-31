@@ -18,7 +18,8 @@ data class AccountabilityPartner(
     val partnerPairingCode: String = "",
     val partnerName: String = "Friend B",
     val relationshipType: RelationshipType = RelationshipType.FRIENDS,
-    val isPermissionGrantedByMe: Boolean = false, // Target User A explicit permission grant to User B
+    val isPermissionGrantedByMe: Boolean = false, // Explicit grant from device owner to peer
+    val isConfirmedByPeer: Boolean = false, // Explicit authentication confirmation from peer (User B)
     val permissionGrantTimestamp: Long = 0L,
     val allowedStartHour: Int = 19, // 7 PM
     val allowedEndHour: Int = 20,   // 8 PM

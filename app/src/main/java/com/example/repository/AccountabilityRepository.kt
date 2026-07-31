@@ -29,7 +29,8 @@ class AccountabilityRepository(private val context: Context) {
             uniquePairingCode = uniqueCode,
             partnerPairingCode = uniqueCode,
             partnerName = cleanName,
-            isPermissionGrantedByMe = false, // Must be explicitly authorized by User A (this device owner)
+            isPermissionGrantedByMe = false, // Awaiting confirmation/authentication
+            isConfirmedByPeer = false,       // Peer (User B) must authenticate and confirm
             allowedSessionMinutes = 15,
             sessionTimerStartMs = 0L,
             isSessionActive = false,
@@ -44,7 +45,7 @@ class AccountabilityRepository(private val context: Context) {
         database.accountabilityDao().insertOrUpdateAccountabilityPartner(newPartner)
         notificationHelper.sendAccountabilityAlert(
             cleanName,
-            "Peer pairing created with $cleanName ($uniqueCode). Tap 'Grant Control' to authorize remote ReelStop limits."
+            "Pairing request sent to $cleanName ($uniqueCode). Awaiting User B's PIN authentication & confirmation."
         )
         return true
     }
@@ -53,14 +54,15 @@ class AccountabilityRepository(private val context: Context) {
         val current = database.accountabilityDao().getPartnerById(partnerId) ?: return
         val updated = current.copy(
             isPermissionGrantedByMe = granted,
+            isConfirmedByPeer = granted,
             permissionGrantTimestamp = if (granted) System.currentTimeMillis() else 0L
         )
         database.accountabilityDao().insertOrUpdateAccountabilityPartner(updated)
 
         val actionMsg = if (granted) {
-            "Control permission GRANTED to ${current.partnerName}! They can now grant session timers and lockouts."
+            "Authentication confirmed for ${current.partnerName}! Remote control activated bi-directionally."
         } else {
-            "Control permission REVOKED for ${current.partnerName}."
+            "Control request declined/revoked for ${current.partnerName}."
         }
         notificationHelper.sendAccountabilityAlert(current.partnerName, actionMsg)
     }

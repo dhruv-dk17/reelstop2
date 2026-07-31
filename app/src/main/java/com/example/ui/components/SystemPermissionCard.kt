@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +70,7 @@ fun SystemPermissionCard(
     var isAccessibilityGranted by remember { mutableStateOf(false) }
     var isOverlayGranted by remember { mutableStateOf(false) }
     var isUsageStatsGranted by remember { mutableStateOf(false) }
+    var isBatteryOptGranted by remember { mutableStateOf(false) }
     var isExpanded by remember { mutableStateOf(false) }
 
     fun checkPermissions() {
@@ -80,13 +82,18 @@ fun SystemPermissionCard(
         } else true
         // Check Usage Stats
         isUsageStatsGranted = checkUsageStatsPermission(context)
+        // Check Battery Optimization
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        isBatteryOptGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+        } else true
     }
 
     LaunchedEffect(Unit) {
         checkPermissions()
     }
 
-    val allGranted = isAccessibilityGranted && isOverlayGranted && isUsageStatsGranted
+    val allGranted = isAccessibilityGranted && isOverlayGranted && isUsageStatsGranted && isBatteryOptGranted
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -98,6 +105,27 @@ fun SystemPermissionCard(
         )
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
+            // Privacy Promise Banner
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔒 ", fontSize = 14.sp)
+                    Text(
+                        text = "We only count reels. Your personal data stays on your phone.",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -123,13 +151,13 @@ fun SystemPermissionCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (allGranted) "Anti-Scroll Engine Active" else "Setup Required for Live Tracking",
+                            text = if (allGranted) "Anti-Scroll Engine Active" else "Permissions Setup Required",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = if (allGranted) "Accessibility & Overlay running" else "Tap to configure system permissions",
+                            text = if (allGranted) "All permissions granted & active" else "Tap to configure live reel detector",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.6f)
                         )
@@ -152,8 +180,8 @@ fun SystemPermissionCard(
                 ) {
                     // 1. Accessibility Service
                     PermissionRow(
-                        title = "1. Reel & Short Detector (Accessibility)",
-                        description = "Detects Instagram Reels & YouTube Shorts scroll events in real-time.",
+                        title = "1. Accessibility Service",
+                        description = "Counts Instagram Reels & YouTube Shorts scrolls in real-time.",
                         isGranted = isAccessibilityGranted,
                         icon = Icons.Default.AccessibilityNew,
                         onClickAction = {
@@ -164,8 +192,8 @@ fun SystemPermissionCard(
 
                     // 2. Floating Overlay
                     PermissionRow(
-                        title = "2. Live Floating Counter Overlay",
-                        description = "Displays live scroll count bubble over Reels & Shorts.",
+                        title = "2. Display Over Other Apps",
+                        description = "Shows live reel count floating badge over Instagram & YouTube.",
                         isGranted = isOverlayGranted,
                         icon = Icons.Default.Layers,
                         onClickAction = {
@@ -179,10 +207,32 @@ fun SystemPermissionCard(
                         }
                     )
 
-                    // 3. App Usage Stats
+                    // 3. Background Execution / Unrestricted Battery
                     PermissionRow(
-                        title = "3. Daily App Usage Statistics",
-                        description = "Accurately calculates screen time and daily goal percentages.",
+                        title = "3. Background Execution (Unrestricted)",
+                        description = "Prevents system from stopping live counter during video watching.",
+                        isGranted = isBatteryOptGranted,
+                        icon = Icons.Default.Shield,
+                        onClickAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                try {
+                                    val intent = Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:" + context.packageName)
+                                    )
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    context.startActivity(intent)
+                                }
+                            }
+                        }
+                    )
+
+                    // 4. App Usage Stats
+                    PermissionRow(
+                        title = "4. Daily Usage Statistics",
+                        description = "Accurately calculates total screen time and habit stats.",
                         isGranted = isUsageStatsGranted,
                         icon = Icons.Default.QueryStats,
                         onClickAction = {
@@ -190,6 +240,57 @@ fun SystemPermissionCard(
                             context.startActivity(intent)
                         }
                     )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Direct Launchers
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val safeLaunchApp: (String, String) -> Unit = { packageName, webUrl ->
+                            var launched = false
+                            try {
+                                val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+                                if (launchIntent != null) {
+                                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(launchIntent)
+                                    launched = true
+                                }
+                            } catch (e: Exception) {
+                                Log.e("SystemPermissionCard", "Failed to launch package $packageName", e)
+                            }
+
+                            if (!launched) {
+                                try {
+                                    val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(webIntent)
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(context, "Unable to open app", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = { safeLaunchApp("com.instagram.android", "https://www.instagram.com/reels/") },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Open Instagram", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = { safeLaunchApp("com.google.android.youtube", "https://www.youtube.com/shorts") },
+                            colors = ButtonDefaults.buttonColors(containerColor = SecondaryTeal),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Open YouTube", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                    }
                 }
             }
         }
