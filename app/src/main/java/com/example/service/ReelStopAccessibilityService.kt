@@ -13,6 +13,7 @@ class ReelStopAccessibilityService : AccessibilityService() {
     private lateinit var trackingManager: TrackingManager
     private var lastScrollTimestamp: Long = 0
     private var lastReelFingerprint: String = ""
+    private var lastContainerIndex: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -58,17 +59,25 @@ class ReelStopAccessibilityService : AccessibilityService() {
 
             trackingManager.startSession(ShortFormPlatform.INSTAGRAM)
 
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-                if (!isCommentOrChatSheetActive(root)) {
-                    val currentFingerprint = extractReelFingerprint(root)
+            val isScrollGesture = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || 
+                                  event.eventType == AccessibilityEvent.TYPE_VIEW_SELECTED ||
+                                  event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+
+            if (isScrollGesture && !isCommentOrChatSheetActive(root)) {
+                val isReelContainer = isReelViewerContainerOrViewPager(event, root)
+                if (isReelContainer) {
                     val now = System.currentTimeMillis()
+                    val elapsedSinceLastScroll = now - lastScrollTimestamp
 
-                    // Check if reel content actually changed AND minimum dwell interval elapsed
-                    val isDifferentReel = currentFingerprint.isNotEmpty() && currentFingerprint != lastReelFingerprint
-                    val isDwellTimeMet = now - lastScrollTimestamp > REEL_DWELL_MIN_MS
+                    val currentIndex = extractContainerIndex(event)
+                    val currentFingerprint = extractReelFingerprint(root)
 
-                    if (isDifferentReel && isDwellTimeMet) {
-                        lastReelFingerprint = currentFingerprint
+                    val isIndexChanged = currentIndex != -1 && currentIndex != lastContainerIndex
+                    val isFingerprintChanged = currentFingerprint.isNotEmpty() && currentFingerprint != lastReelFingerprint
+
+                    if ((isIndexChanged || isFingerprintChanged) && elapsedSinceLastScroll >= REEL_SCROLL_DEBOUNCE_MS) {
+                        if (currentIndex != -1) lastContainerIndex = currentIndex
+                        if (currentFingerprint.isNotEmpty()) lastReelFingerprint = currentFingerprint
                         lastScrollTimestamp = now
                         trackingManager.registerScrollEvent(ShortFormPlatform.INSTAGRAM)
                     }
@@ -95,16 +104,25 @@ class ReelStopAccessibilityService : AccessibilityService() {
 
             trackingManager.startSession(ShortFormPlatform.YOUTUBE)
 
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-                if (!isCommentOrChatSheetActive(root)) {
-                    val currentFingerprint = extractReelFingerprint(root)
+            val isScrollGesture = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || 
+                                  event.eventType == AccessibilityEvent.TYPE_VIEW_SELECTED ||
+                                  event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+
+            if (isScrollGesture && !isCommentOrChatSheetActive(root)) {
+                val isReelContainer = isReelViewerContainerOrViewPager(event, root)
+                if (isReelContainer) {
                     val now = System.currentTimeMillis()
+                    val elapsedSinceLastScroll = now - lastScrollTimestamp
 
-                    val isDifferentReel = currentFingerprint.isNotEmpty() && currentFingerprint != lastReelFingerprint
-                    val isDwellTimeMet = now - lastScrollTimestamp > REEL_DWELL_MIN_MS
+                    val currentIndex = extractContainerIndex(event)
+                    val currentFingerprint = extractReelFingerprint(root)
 
-                    if (isDifferentReel && isDwellTimeMet) {
-                        lastReelFingerprint = currentFingerprint
+                    val isIndexChanged = currentIndex != -1 && currentIndex != lastContainerIndex
+                    val isFingerprintChanged = currentFingerprint.isNotEmpty() && currentFingerprint != lastReelFingerprint
+
+                    if ((isIndexChanged || isFingerprintChanged) && elapsedSinceLastScroll >= REEL_SCROLL_DEBOUNCE_MS) {
+                        if (currentIndex != -1) lastContainerIndex = currentIndex
+                        if (currentFingerprint.isNotEmpty()) lastReelFingerprint = currentFingerprint
                         lastScrollTimestamp = now
                         trackingManager.registerScrollEvent(ShortFormPlatform.YOUTUBE)
                     }
@@ -118,25 +136,78 @@ class ReelStopAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun extractReelFingerprint(root: AccessibilityNodeInfo): String {
-        val sb = StringBuilder()
-        collectTextSignature(root, sb, maxDepth = 4, count = 0)
-        val sig = sb.toString().trim()
-        return if (sig.length >= 4) sig else ""
+    private fun isReelViewerContainerOrViewPager(event: AccessibilityEvent, root: AccessibilityNodeInfo): Boolean {
+        val eventClass = event.className?.toString() ?: ""
+        val sourceViewId = event.source?.viewIdResourceName ?: ""
+
+        if (sourceViewId.contains("reel_viewer_container") || 
+            sourceViewId.contains("reel") ||
+            sourceViewId.contains("shorts") ||
+            eventClass.contains("ViewPager2") || 
+            eventClass.contains("ViewPager") || 
+            eventClass.contains("RecyclerView")) {
+            return true
+        }
+
+        val reelNodes = root.findAccessibilityNodeInfosByViewId("com.instagram.android:id/reel_viewer_container")
+        if (reelNodes.isNotEmpty()) {
+            return true
+        }
+
+        return isViewPagerInHierarchy(root)
     }
 
-    private fun collectTextSignature(node: AccessibilityNodeInfo?, sb: StringBuilder, maxDepth: Int, count: Int): Int {
-        if (node == null || count >= 4) return count
+    private fun isViewPagerInHierarchy(node: AccessibilityNodeInfo?, depth: Int = 0): Boolean {
+        if (node == null || depth > 5) return false
+        val cls = node.className?.toString() ?: ""
+        val viewId = node.viewIdResourceName ?: ""
+        if (cls.contains("ViewPager2") || cls.contains("ViewPager") || viewId.contains("reel_viewer_container")) {
+            return true
+        }
+        for (i in 0 until node.childCount) {
+            if (isViewPagerInHierarchy(node.getChild(i), depth + 1)) return true
+        }
+        return false
+    }
+
+    private fun extractContainerIndex(event: AccessibilityEvent): Int {
+        if (event.currentItemIndex != -1) return event.currentItemIndex
+        if (event.fromIndex != -1) return event.fromIndex
+        if (event.toIndex != -1) return event.toIndex
+        return -1
+    }
+
+    private fun extractReelFingerprint(root: AccessibilityNodeInfo): String {
+        val sb = StringBuilder()
+        collectStableTextSignature(root, sb, maxDepth = 6, count = 0)
+        val sig = sb.toString().trim()
+        return if (sig.length >= 3) sig else ""
+    }
+
+    private fun collectStableTextSignature(node: AccessibilityNodeInfo?, sb: StringBuilder, maxDepth: Int, count: Int): Int {
+        if (node == null || count >= 3) return count
         var currentCount = count
         val text = node.text?.toString() ?: node.contentDescription?.toString() ?: ""
-        if (text.length in 3..40 && !text.contains("tab", ignoreCase = true) && !text.contains("Comment", ignoreCase = true) && !text.contains("Direct", ignoreCase = true)) {
-            sb.append(text).append("#")
+        val cleanText = text.trim()
+
+        val isDynamicText = cleanText.matches(Regex(".*\\d+.*")) ||
+                cleanText.contains("comment", ignoreCase = true) ||
+                cleanText.contains("like", ignoreCase = true) ||
+                cleanText.contains("share", ignoreCase = true) ||
+                cleanText.contains("subscrib", ignoreCase = true) ||
+                cleanText.contains("follow", ignoreCase = true) ||
+                cleanText.contains("tab", ignoreCase = true) ||
+                cleanText.length < 3 || cleanText.length > 60
+
+        if (!isDynamicText) {
+            sb.append(cleanText).append("#")
             currentCount++
         }
+
         if (maxDepth > 0) {
             for (i in 0 until node.childCount) {
-                if (currentCount >= 4) break
-                currentCount = collectTextSignature(node.getChild(i), sb, maxDepth - 1, currentCount)
+                if (currentCount >= 3) break
+                currentCount = collectStableTextSignature(node.getChild(i), sb, maxDepth - 1, currentCount)
             }
         }
         return currentCount
@@ -150,64 +221,51 @@ class ReelStopAccessibilityService : AccessibilityService() {
     }
 
     private fun isInstagramReelsActive(rootNode: AccessibilityNodeInfo): Boolean {
-        // 1. Exclude DM/Chat, Profile, or Feed header screens
+        // 1. Exclude active direct message conversations & profile editor
         if (hasAnyText(rootNode, listOf(
-                "Direct", "Messages", "Chats", "Search chats", "Send separate message",
-                "Active now", "Write a message...", "Call", "Video call", "Edit profile",
-                "Share profile", "Saved", "Archive"
+                "Write a message...", "Message...", "Type a message...", "Active now", "Video call", "Voice call", "Edit profile"
             ))) {
             return false
         }
 
-        // 2. Check for positive full-screen Reel player indicators
+        // 2. Positive full-screen Reel player or Reels tab indicators
         if (hasAnyText(rootNode, listOf(
                 "Original audio", "Use audio", "Remix", "Remix this reel",
-                "Watch full reel", "Reel by", "Like reel", "Comment on reel", "Audio"
+                "Watch full reel", "Reel by", "Like reel", "Comment on reel", "Audio",
+                "Reels", "Reel", "Share reel", "Sponsored"
             ))) {
             return true
         }
 
-        // 3. Fallback: Check "Reels" string excluding bottom navigation tab items
+        // 3. Fallback: Check "Reels" string node presence
         val reelsNodes = rootNode.findAccessibilityNodeInfosByText("Reels")
         if (reelsNodes.isNotEmpty()) {
-            for (node in reelsNodes) {
-                val contentDesc = node.contentDescription?.toString() ?: ""
-                val className = node.className?.toString() ?: ""
-                if (!contentDesc.contains("tab", ignoreCase = true) && !className.contains("Tab", ignoreCase = true)) {
-                    if (isFullPlayerContainer(node)) {
-                        return true
-                    }
-                }
-            }
+            return true
         }
 
         return false
     }
 
     private fun isYouTubeShortsActive(rootNode: AccessibilityNodeInfo): Boolean {
-        // 1. Exclude standard YouTube pages (Subscriptions, Library, Search) unless player controls exist
-        if (hasAnyText(rootNode, listOf("Subscriptions", "Library", "Search YouTube", "Up next", "Notifications", "History"))) {
-            if (!hasAnyText(rootNode, listOf("Remix this Short", "Dislike this Short", "Use this sound", "Pause Short", "Play Short"))) {
+        // 1. Exclude active search bar when not on Shorts player
+        if (hasAnyText(rootNode, listOf("Search YouTube", "Search"))) {
+            if (!hasAnyText(rootNode, listOf("Remix this Short", "Dislike", "Shorts", "Pause Short", "Play Short"))) {
                 return false
             }
         }
 
         // 2. Positive Shorts Player indicators
-        if (hasAnyText(rootNode, listOf("Remix this Short", "Dislike this Short", "Use this sound", "Comments for Short", "Pause Short", "Play Short", "Shorts video"))) {
+        if (hasAnyText(rootNode, listOf(
+                "Remix this Short", "Dislike this Short", "Use this sound", "Comments for Short",
+                "Pause Short", "Play Short", "Shorts video", "Shorts", "Dislike", "Remix"
+            ))) {
             return true
         }
 
-        // 3. Check "Shorts" string excluding bottom tab items
+        // 3. Fallback: Check "Shorts" string node presence
         val shortsNodes = rootNode.findAccessibilityNodeInfosByText("Shorts")
         if (shortsNodes.isNotEmpty()) {
-            for (node in shortsNodes) {
-                val contentDesc = node.contentDescription?.toString() ?: ""
-                if (!contentDesc.contains("tab", ignoreCase = true)) {
-                    if (isFullPlayerContainer(node)) {
-                        return true
-                    }
-                }
-            }
+            return true
         }
 
         return false
@@ -246,7 +304,7 @@ class ReelStopAccessibilityService : AccessibilityService() {
     companion object {
         const val INSTAGRAM_PACKAGE = "com.instagram.android"
         const val YOUTUBE_PACKAGE = "com.google.android.youtube"
-        private const val REEL_DWELL_MIN_MS = 1500L
+        private const val REEL_SCROLL_DEBOUNCE_MS = 1000L
     }
 }
 

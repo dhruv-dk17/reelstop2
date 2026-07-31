@@ -4,11 +4,13 @@ import android.content.Context
 import com.example.data.local.ReelStopDatabase
 import com.example.data.model.AccountabilityPartner
 import com.example.service.NotificationHelper
+import com.example.tracker.TrackingManager
 import kotlinx.coroutines.flow.Flow
 
-class AccountabilityRepository(context: Context) {
+class AccountabilityRepository(private val context: Context) {
     private val database = ReelStopDatabase.getDatabase(context)
     private val notificationHelper = NotificationHelper(context)
+    private val trackingManager = TrackingManager.getInstance(context)
 
     val allPartners: Flow<List<AccountabilityPartner>> =
         database.accountabilityDao().getAllAccountabilityPartners()
@@ -27,40 +29,104 @@ class AccountabilityRepository(context: Context) {
             uniquePairingCode = uniqueCode,
             partnerPairingCode = uniqueCode,
             partnerName = cleanName,
-            isPermissionGranted = false, // Permission consent step: user must explicitly grant permission
+            isPermissionGrantedByMe = false, // Must be explicitly authorized by User A (this device owner)
+            allowedSessionMinutes = 15,
+            sessionTimerStartMs = 0L,
+            isSessionActive = false,
+            isSessionLockedByPeer = false,
+            partnerTodayMinutesUsed = 0,
+            partnerTodayReelsWatched = 0,
+            partnerTodayShortsWatched = 0,
+            partnerFocusScore = 100,
             lastSyncTime = System.currentTimeMillis()
         )
 
         database.accountabilityDao().insertOrUpdateAccountabilityPartner(newPartner)
-        notificationHelper.sendAccountabilityAlert(cleanName, "New peer pairing created for $cleanName ($uniqueCode). Consent permission required before remote management activates.")
+        notificationHelper.sendAccountabilityAlert(
+            cleanName,
+            "Peer pairing created with $cleanName ($uniqueCode). Tap 'Grant Control' to authorize remote ReelStop limits."
+        )
         return true
     }
 
     suspend fun setPermissionConsent(partnerId: Long, granted: Boolean) {
         val current = database.accountabilityDao().getPartnerById(partnerId) ?: return
         val updated = current.copy(
-            isPermissionGranted = granted,
+            isPermissionGrantedByMe = granted,
             permissionGrantTimestamp = if (granted) System.currentTimeMillis() else 0L
         )
         database.accountabilityDao().insertOrUpdateAccountabilityPartner(updated)
 
-        val actionMsg = if (granted) "Permission GRANTED for ${current.partnerName}. Remote focus limits active!" else "Permission REVOKED for ${current.partnerName}."
+        val actionMsg = if (granted) {
+            "Control permission GRANTED to ${current.partnerName}! They can now grant session timers and lockouts."
+        } else {
+            "Control permission REVOKED for ${current.partnerName}."
+        }
         notificationHelper.sendAccountabilityAlert(current.partnerName, actionMsg)
+    }
+
+    suspend fun startPeerSessionTimer(partnerId: Long, minutes: Int) {
+        val current = database.accountabilityDao().getPartnerById(partnerId) ?: return
+        if (!current.isPermissionGrantedByMe) {
+            notificationHelper.sendAccountabilityAlert(current.partnerName, "Cannot start timer: Permission not granted by device owner.")
+            return
+        }
+        val updated = current.copy(
+            allowedSessionMinutes = minutes,
+            sessionTimerStartMs = System.currentTimeMillis(),
+            isSessionActive = true,
+            isSessionLockedByPeer = false
+        )
+        database.accountabilityDao().insertOrUpdateAccountabilityPartner(updated)
+        trackingManager.disableStrictLock()
+        notificationHelper.sendAccountabilityAlert(
+            current.partnerName,
+            "⏱️ $minutes-Minute Reels & Shorts session timer granted by ${current.partnerName}! Timer is ticking."
+        )
     }
 
     suspend fun deletePartner(partnerId: Long) {
         database.accountabilityDao().deletePartner(partnerId)
     }
 
-    fun sendNudgeNotification(partnerName: String) {
-        notificationHelper.sendAccountabilityAlert(partnerName, "$partnerName sent you a break nudge: 'Time to step away from short-form videos!'")
+    suspend fun sendNudgeNotification(partnerName: String) {
+        notificationHelper.sendAccountabilityAlert(
+            partnerName,
+            "$partnerName sent a nudge: 'Time to step away from short-form videos!'"
+        )
     }
 
-    fun issueLockoutNotification(partnerName: String) {
-        notificationHelper.sendAccountabilityAlert(partnerName, "🔒 30-Minute Remote Lockout Challenge issued for $partnerName!")
+    suspend fun issueLockoutNotification(partnerId: Long, partnerName: String) {
+        val current = database.accountabilityDao().getPartnerById(partnerId)
+        if (current != null) {
+            val updated = current.copy(
+                isSessionActive = false,
+                isSessionLockedByPeer = true
+            )
+            database.accountabilityDao().insertOrUpdateAccountabilityPartner(updated)
+        }
+        trackingManager.enableStrictLock(1) // 1-hour strict lock on Reels/Shorts
+        notificationHelper.sendAccountabilityAlert(
+            partnerName,
+            "🔒 Remote Lockout issued by $partnerName! Instagram Reels & YouTube Shorts locked."
+        )
     }
 
-    fun grantExtensionNotification(partnerName: String) {
-        notificationHelper.sendAccountabilityAlert(partnerName, "➕ 15-Minute Screen Time Extension approved for $partnerName.")
+    suspend fun grantExtensionNotification(partnerId: Long, partnerName: String, extraMins: Int) {
+        val current = database.accountabilityDao().getPartnerById(partnerId)
+        if (current != null) {
+            val updated = current.copy(
+                allowedSessionMinutes = current.allowedSessionMinutes + extraMins,
+                isSessionActive = true,
+                isSessionLockedByPeer = false
+            )
+            database.accountabilityDao().insertOrUpdateAccountabilityPartner(updated)
+        }
+        trackingManager.disableStrictLock()
+        notificationHelper.sendAccountabilityAlert(
+            partnerName,
+            "➕ +$extraMins Minutes extra screen time approved by $partnerName."
+        )
     }
 }
+

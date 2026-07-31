@@ -36,6 +36,12 @@ class AccountabilityViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
+    fun startSessionTimer(partnerId: Long, minutes: Int) {
+        viewModelScope.launch {
+            repository.startPeerSessionTimer(partnerId, minutes)
+        }
+    }
+
     fun updatePartnerConfig(updatedPartner: AccountabilityPartner) {
         viewModelScope.launch {
             repository.saveAccountabilityPartner(updatedPartner.copy(lastSyncTime = System.currentTimeMillis()))
@@ -49,15 +55,22 @@ class AccountabilityViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun sendNudge(partnerName: String) {
-        repository.sendNudgeNotification(partnerName)
+        viewModelScope.launch {
+            repository.sendNudgeNotification(partnerName)
+        }
     }
 
-    fun issueLockout(partnerName: String) {
-        repository.issueLockoutNotification(partnerName)
+    fun issueLockout(partnerId: Long, partnerName: String) {
+        viewModelScope.launch {
+            repository.issueLockoutNotification(partnerId, partnerName)
+        }
     }
 
-    fun grantExtension(partnerName: String) {
-        repository.grantExtensionNotification(partnerName)
+    fun grantExtension(partnerId: Long, partnerName: String, extraMins: Int = 15) {
+        viewModelScope.launch {
+            repository.grantExtensionNotification(partnerId, partnerName, extraMins)
+        }
     }
 }
+
 

@@ -18,19 +18,25 @@ data class AccountabilityPartner(
     val partnerPairingCode: String = "",
     val partnerName: String = "Friend B",
     val relationshipType: RelationshipType = RelationshipType.FRIENDS,
-    val isPermissionGranted: Boolean = false, // Permission consent step: user must explicitly grant permission
+    val isPermissionGrantedByMe: Boolean = false, // Target User A explicit permission grant to User B
     val permissionGrantTimestamp: Long = 0L,
     val allowedStartHour: Int = 19, // 7 PM
     val allowedEndHour: Int = 20,   // 8 PM
     val isLockOutsideWindow: Boolean = false,
     val isLockOnLimitReached: Boolean = true,
+    val allowedSessionMinutes: Int = 15,
+    val sessionTimerStartMs: Long = 0L,
+    val isSessionActive: Boolean = false,
+    val isSessionLockedByPeer: Boolean = false,
+    val masterPinCode: String = "1234",
     val partnerDailyReelsLimit: Int = 40,
     val partnerDailyShortsLimit: Int = 40,
     val partnerDailyMinutesLimit: Int = 45,
-    val partnerTodayMinutesUsed: Int = 18,
-    val partnerTodayReelsWatched: Int = 22,
-    val partnerTodayShortsWatched: Int = 14,
-    val partnerFocusScore: Int = 85,
+    val partnerTodayMinutesUsed: Int = 0,
+    val partnerTodayReelsWatched: Int = 0,
+    val partnerTodayShortsWatched: Int = 0,
+    val partnerFocusScore: Int = 100,
     val lastSyncTime: Long = System.currentTimeMillis()
 )
+
 

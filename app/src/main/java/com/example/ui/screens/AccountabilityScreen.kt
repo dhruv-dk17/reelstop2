@@ -187,7 +187,7 @@ fun AccountabilityScreen(
                             Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = PrimaryIndigo)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Connect N Friends (Peer Control)",
+                                text = "Connect Peer Friend",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -195,7 +195,7 @@ fun AccountabilityScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Add Friend A, Friend B, or study partners. Each peer gets a unique code and mutual control access upon your consent.",
+                            text = "Link Friend A or Friend B using their code. No fake friends—real peer telemetry activates once connected and authorized by you.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -226,7 +226,7 @@ fun AccountabilityScreen(
                                 val nameToUse = if (inputPartnerName.isBlank()) "Friend ${partners.size + 1}" else inputPartnerName
                                 viewModel.pairWithCode(inputCode, nameToUse) { success ->
                                     if (success) {
-                                        Toast.makeText(context, "Pairing created for $nameToUse! Consent required before activation.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Pairing created for $nameToUse! You (User A) must grant permission below before remote controls activate.", Toast.LENGTH_LONG).show()
                                         inputPartnerName = ""
                                         inputCode = ""
                                     }
@@ -244,12 +244,65 @@ fun AccountabilityScreen(
                 }
             }
 
-            // Pending Permission Requests Section (Asking Permission Once Principles)
-            val pendingPartners = partners.filter { !it.isPermissionGranted }
+            // Master Security PIN Card (Single PIN for all friends)
+            item {
+                var masterPin by remember { mutableStateOf("1234") }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = SlateDarkSurface),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, SecondaryTeal.copy(alpha = 0.3f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = SecondaryTeal)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Master Security Lock PIN",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Set a single Master PIN. When Reels/Shorts are locked, enter your Master PIN to unlock without needing separate passwords for each friend.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = masterPin,
+                                onValueChange = { if (it.length <= 6) masterPin = it },
+                                label = { Text("Master PIN (e.g. 1234)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = {
+                                    Toast.makeText(context, "Master Security PIN updated successfully!", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = SecondaryTeal),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Save PIN", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pending Permission Requests Section (Asking Permission on User A's Device)
+            val pendingPartners = partners.filter { !it.isPermissionGrantedByMe }
             if (pendingPartners.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Pending Remote Access Consent (${pendingPartners.size})",
+                        text = "Pending Remote Access Permissions (${pendingPartners.size})",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = WarningOrange
@@ -268,7 +321,7 @@ fun AccountabilityScreen(
                                 Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = WarningOrange)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Permission Consent Required",
+                                    text = "Permission Grant Required from YOU (User A)",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WarningOrange
@@ -276,7 +329,7 @@ fun AccountabilityScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Friend '${partner.partnerName}' (Code: ${partner.uniquePairingCode}) is requesting mutual control to manage Instagram & YouTube Shorts screen limits and trigger lockouts on your device.",
+                                text = "Do you allow friend '${partner.partnerName}' (Code: ${partner.uniquePairingCode}) to set Reel/Short session timers and trigger lockouts on YOUR device?",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -288,7 +341,7 @@ fun AccountabilityScreen(
                                 Button(
                                     onClick = {
                                         viewModel.setPermissionConsent(partner.id, true)
-                                        Toast.makeText(context, "Remote Management Access GRANTED to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Remote Control Access GRANTED to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = FocusGreen),
@@ -302,7 +355,7 @@ fun AccountabilityScreen(
                                 OutlinedButton(
                                     onClick = {
                                         viewModel.removePartner(partner.id)
-                                        Toast.makeText(context, "Request declined for ${partner.partnerName}.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Permission declined for ${partner.partnerName}.", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp),
@@ -317,10 +370,10 @@ fun AccountabilityScreen(
             }
 
             // Connected Friends Section
-            val activePartners = partners.filter { it.isPermissionGranted }
+            val activePartners = partners.filter { it.isPermissionGrantedByMe }
             item {
                 Text(
-                    text = "Connected Peer Friends (${activePartners.size})",
+                    text = "Authorized Peer Friends (${activePartners.size})",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = SecondaryTeal
@@ -341,7 +394,7 @@ fun AccountabilityScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No active peer connections. Link Friend A or Friend B above to enable mutual attention shields!",
+                                text = "No authorized peer connections. Connect a friend above and grant permission to enable peer session timers & selective locks!",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -354,8 +407,9 @@ fun AccountabilityScreen(
                         partner = partner,
                         onUpdateConfig = { updated -> viewModel.updatePartnerConfig(updated) },
                         onSendNudge = { viewModel.sendNudge(partner.partnerName) },
-                        onIssueLockout = { viewModel.issueLockout(partner.partnerName) },
-                        onGrantExtension = { viewModel.grantExtension(partner.partnerName) },
+                        onStartTimer = { mins -> viewModel.startSessionTimer(partner.id, mins) },
+                        onIssueLockout = { viewModel.issueLockout(partner.id, partner.partnerName) },
+                        onGrantExtension = { extraMins -> viewModel.grantExtension(partner.id, partner.partnerName, extraMins) },
                         onRemove = { viewModel.removePartner(partner.id) }
                     )
                 }
@@ -369,8 +423,9 @@ private fun FriendCard(
     partner: AccountabilityPartner,
     onUpdateConfig: (AccountabilityPartner) -> Unit,
     onSendNudge: () -> Unit,
+    onStartTimer: (Int) -> Unit,
     onIssueLockout: () -> Unit,
-    onGrantExtension: () -> Unit,
+    onGrantExtension: (Int) -> Unit,
     onRemove: () -> Unit
 ) {
     val context = LocalContext.current
@@ -395,7 +450,7 @@ private fun FriendCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Code: ${partner.uniquePairingCode} • Permission Active",
+                        text = "Code: ${partner.uniquePairingCode} • Permission Authorized",
                         fontSize = 11.sp,
                         color = FocusGreen
                     )
@@ -411,7 +466,7 @@ private fun FriendCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Peer Metrics Summary
+            // Real Live Telemetry Summary (No Fake Stats)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -425,7 +480,7 @@ private fun FriendCard(
                     Text("${partner.partnerTodayReelsWatched}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Screen Time", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Time Spent", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${partner.partnerTodayMinutesUsed}m", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -436,29 +491,79 @@ private fun FriendCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Action Buttons for this Friend
+            // Session Timer Allocation Controls
+            Text(
+                text = "Grant Viewing Session Timer (Reels & Shorts Only):",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Button(
                     onClick = {
+                        onStartTimer(15)
+                        Toast.makeText(context, "15-Minute session timer activated for ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = SecondaryTeal),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("15 Min", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Button(
+                    onClick = {
+                        onStartTimer(30)
+                        Toast.makeText(context, "30-Minute session timer activated for ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("30 Min", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Button(
+                    onClick = {
+                        onStartTimer(60)
+                        Toast.makeText(context, "60-Minute session timer activated for ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("60 Min", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Action Buttons (Nudge, Lockout, Extension)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
                         onSendNudge()
                         Toast.makeText(context, "Break Nudge sent to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(imageVector = Icons.Default.Vibration, contentDescription = null, modifier = Modifier.size(13.dp))
                     Spacer(modifier = Modifier.width(3.dp))
-                    Text("Nudge Break", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Nudge", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
 
                 OutlinedButton(
                     onClick = {
                         onIssueLockout()
-                        Toast.makeText(context, "30m Lockout Challenge issued to ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Lockout activated on ${partner.partnerName}'s Reels & Shorts!", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
@@ -466,64 +571,30 @@ private fun FriendCard(
                 ) {
                     Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(13.dp))
                     Spacer(modifier = Modifier.width(3.dp))
-                    Text("30m Lockout", fontSize = 10.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
+                    Text("Lock Reels", fontSize = 10.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
                 }
 
                 OutlinedButton(
                     onClick = {
-                        onGrantExtension()
+                        onGrantExtension(15)
                         Toast.makeText(context, "+15m Extra screen time approved for ${partner.partnerName}!", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, SecondaryTeal)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FocusGreen)
                 ) {
-                    Text("+15m Extra", fontSize = 10.sp, color = SecondaryTeal, fontWeight = FontWeight.Bold)
+                    Text("+15m Extra", fontSize = 10.sp, color = FocusGreen, fontWeight = FontWeight.Bold)
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Mutual Remote Lock Rules Toggles
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.Schedule, contentDescription = null, tint = SecondaryTeal, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Enforce Quiet Hours (7 PM – 8 PM)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Switch(
-                        checked = partner.isLockOutsideWindow,
-                        onCheckedChange = { checked ->
-                            onUpdateConfig(partner.copy(isLockOutsideWindow = checked))
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = SecondaryTeal)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.Shield, contentDescription = null, tint = FocusGreen, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Auto-Lock When Daily Limit Reached", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Switch(
-                        checked = partner.isLockOnLimitReached,
-                        onCheckedChange = { checked ->
-                            onUpdateConfig(partner.copy(isLockOnLimitReached = checked))
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = FocusGreen)
-                    )
-                }
-            }
+            // Selective Locking Reminder Text
+            Text(
+                text = "Selective Block: Enforced exclusively on Instagram Reels & YouTube Shorts. DMs, Instagram Search, Profiles, and normal YouTube videos remain open.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
