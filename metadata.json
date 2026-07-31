@@ -1,0 +1,6 @@
+{
+  "name": "ReelStop",
+  "description": "Track Instagram Reels & YouTube Shorts usage, stop doom scrolling, floating stats bubble, daily goals, attention span insights & parental accountability.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

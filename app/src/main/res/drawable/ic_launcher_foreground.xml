@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield Outer Outline -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M54,26 L76,34 V54 C76,68 66,79 54,83 C42,79 32,68 32,54 V34 Z" />
+    <!-- Inner Emerald Focus Core -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M54,32 L70,39 V54 C70,64 62,73 54,76 C46,73 38,64 38,54 V39 Z" />
+    <!-- Center Stop Indicator Bar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,46 H51 V62 H47 Z M57,46 H61 V62 H57 Z" />
+</vector>

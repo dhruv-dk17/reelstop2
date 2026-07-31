@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ReelStop</string>
+    <string name="accessibility_service_description">ReelStop uses Accessibility permissions solely to detect when Instagram Reels or YouTube Shorts are active and count short-form content scrolls to help reduce doom scrolling.</string>
+</resources>
